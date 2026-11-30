@@ -67,10 +67,10 @@
 .mk-editor .mke-dir { padding-left: 17px; }
 .mk-editor .mke-dir svg { width: 15px; height: 15px; color: #b9a67b; }
 .mk-editor .mke-dir svg:first-child, .mk-editor .mke-group svg:first-child { width: 12px; color: var(--ed-dim); }
-.mk-editor .mke-files, .mk-editor .mke-ws-list { overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+.mk-editor .mke-files, .mk-editor .mke-ws-list { overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: #4a4a4a transparent; padding-right: 4px; }
 .mk-editor .mke-ws-list { max-height: 150px; border-bottom: 1px solid var(--ed-line); }
 .mk-editor .mke-ws-list .mke-file { padding-left: 20px; }
-.mk-editor .mke-file { padding: 0 8px 0 36px; overflow: hidden; }
+.mk-editor .mke-file { padding: 0 12px 0 36px; overflow: hidden; }
 .mk-editor .mke-file > span:nth-child(2) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .mk-editor .mke-file[aria-current] { background: var(--ed-selected); color: #fff; }
 .mk-editor .mke-file small { margin-left: auto; color: var(--ed-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -202,7 +202,7 @@
   .mk-editor .mke-activity { width: 38px; }
   .mk-editor .mke-activity > button { height: 42px; }
   .mk-editor .mke-activity > button svg { width: 19px; height: 19px; }
-  .mk-editor .mke-side, .mk-editor .mke-aux { position: absolute; z-index: 6; top: 0; bottom: 0; width: min(265px, calc(100% - 54px)); box-shadow: 3px 3px 14px #0004; }
+  .mk-editor .mke-side, .mk-editor .mke-aux { position: absolute; z-index: 6; top: 0; bottom: 0; width: min(265px, calc(100% - 54px)) !important; box-shadow: 3px 3px 14px #0004; }
   .mk-editor .mke-scrim { position: absolute; z-index: 5; inset: 0; background: rgba(0, 0, 0, .38); border-radius: 0; padding: 0; }
   .mk-editor .mke-side { left: 38px; }
   .mk-editor .mke-aux { right: 0; }

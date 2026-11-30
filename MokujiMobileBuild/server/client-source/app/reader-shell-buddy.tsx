@@ -10,6 +10,7 @@ import type { ReaderShellProps } from './reader-shell-types';
 import { ReaderLedeContext, ReaderTailContext } from './reader-shell-lede';
 import { ModelSwitcherPopover, ShellActionBar, SidebarTaskActions } from './reader-shell-popovers';
 import { PeekText, RevealToggle } from './reader-shell-peek';
+import { PaneResizer, useResizablePane } from './reader-shell-resizer';
 import './reader-shell-buddy.css';
 
 import buddyLogo from './skin-media/workbuddy-mark.svg';
@@ -139,6 +140,7 @@ export function BuddyDoubaoShell(p: ReaderShellProps) {
   const desktop = p.surface === 'desktop';
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 768px), (max-height: 500px) and (pointer: coarse)').matches);
   const [sidebar, setSidebar] = useState(true);
+  const sidePane = useResizablePane('mokuji.buddy.sideW', 250, 185, 420, 'left');
   const [drawer, setDrawer] = useState(false);
   const [contents, setContents] = useState(false);
   const [tab, setTab] = useState<'chapters' | 'marks'>('chapters');
@@ -429,7 +431,8 @@ export function BuddyDoubaoShell(p: ReaderShellProps) {
           />
         )}
         {sideOpen && (
-          <aside className="bd-side" aria-label="工作区侧栏">
+          <>
+          <aside className="bd-side" aria-label="工作区侧栏" style={{ width: sidePane.width }}>
             <div className="bd-brand-row">
               {buddy ? (
                 <>
@@ -572,6 +575,8 @@ export function BuddyDoubaoShell(p: ReaderShellProps) {
               </GlyphButton>
             </div>
           </aside>
+          <PaneResizer dragging={sidePane.dragging} onPointerDown={sidePane.onPointerDown} onReset={sidePane.reset} />
+          </>
         )}
 
         <section className="bd-room" aria-label={buddy ? 'WorkBuddy 工作区' : '豆包对话'}>

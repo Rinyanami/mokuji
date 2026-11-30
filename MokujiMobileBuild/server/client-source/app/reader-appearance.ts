@@ -34,6 +34,41 @@ export function syncNativeStatusBar(theme: UiTheme) {
   } catch {}
 }
 
+export function shellCaptionColor(product: ReaderAppearance, theme: UiTheme): string {
+  if (theme === 'light') {
+    if (product === 'notes') return '#fbfaf6';
+    if (product === 'feishu') return '#f5f6f8';
+    return '#ffffff';
+  }
+  switch (product) {
+    case 'antigravity': return '#1c1e26';
+    case 'vscode': return '#181818';
+    case 'codex': return '#141518';
+    case 'claude': return '#1a1917';
+    case 'workbuddy': return '#181a20';
+    case 'doubao': return '#16181f';
+    case 'feishu':
+    case 'notes': return '#1c1e24';
+    default: return '#171a23';
+  }
+}
+
+export function syncDesktopWindow(opts: { theme: UiTheme; product: ReaderAppearance; captionColor?: string }) {
+  try {
+    const wv = (window as unknown as { chrome?: { webview?: { postMessage?: (msg: unknown) => void } } }).chrome?.webview;
+    if (!wv?.postMessage) return;
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.desktopHost = '1';
+    }
+    wv.postMessage(JSON.stringify({
+      type: 'mokuji-window',
+      theme: opts.theme,
+      product: opts.product,
+      captionColor: opts.captionColor || shellCaptionColor(opts.product, opts.theme),
+    }));
+  } catch {}
+}
+
 export function readAppearance(): ReaderAppearance {
   try {
     const value = localStorage.getItem(appearanceKey);
@@ -70,6 +105,7 @@ export function saveAppTheme(value: UiTheme) {
     document.documentElement.dataset.theme = value;
   }
   syncNativeStatusBar(value);
+  syncDesktopWindow({ theme: value, product: 'normal' });
 }
 
 export function readPaperTheme(): ReaderPaperTheme {

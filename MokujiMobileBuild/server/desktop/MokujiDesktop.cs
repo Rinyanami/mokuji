@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -8,6 +9,7 @@ using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -33,10 +35,23 @@ namespace MokujiDesktop
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         public static extern bool DestroyIcon(IntPtr handle);
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        public static extern IntPtr SendMessage(IntPtr hWnd, int Msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("dwmapi.dll")]
+        public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         public const int MOD_ALT = 0x0001;
         public const int MOD_CONTROL = 0x0002;
         public const int MOD_NOREPEAT = 0x4000;
         public const int WM_HOTKEY = 0x0312;
+        public const int WM_SETICON = 0x0080;
+        public const int ICON_SMALL = 0;
+        public const int ICON_BIG = 1;
+        public const int DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19;
+        public const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
+        public const int DWMWA_CAPTION_COLOR = 35;
+        public const int DWMWA_TEXT_COLOR = 36;
         public const int HOTKEY_BOSS_HIDE = 9001;
     }
 
@@ -148,6 +163,10 @@ namespace MokujiDesktop
         private CancellationTokenSource _ipcCts = new CancellationTokenSource();
         private readonly string _startHash;
         private string _serverDir;
+        private readonly Dictionary<string, Icon> _productIcons = new Dictionary<string, Icon>(StringComparer.OrdinalIgnoreCase);
+        private string _currentProduct = "normal";
+        private bool _currentDark = false;
+        private string _currentCaption = "";
 
         public MainForm(string[] args)
         {
@@ -452,6 +471,25 @@ namespace MokujiDesktop
             _webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
             _webView.CoreWebView2.Settings.IsZoomControlEnabled = true;
 
+            _webView.CoreWebView2.WebMessageReceived += (s, e) =>
+            {
+                try
+                {
+                    string json = e.TryGetWebMessageAsString();
+                    if (string.IsNullOrEmpty(json) || !json.Contains("mokuji-window")) return;
+                    string themeVal = ExtractJsonField(json, "theme");
+                    string captionVal = ExtractJsonField(json, "captionColor");
+                    string productVal = ExtractJsonField(json, "product");
+                    bool isDark = string.Equals(themeVal, "dark", StringComparison.OrdinalIgnoreCase);
+                    BeginInvoke((Action)(() =>
+                    {
+                        ApplyWindowTheme(isDark, captionVal);
+                        if (!string.IsNullOrEmpty(productVal)) ApplyProductIcon(productVal);
+                    }));
+                }
+                catch { }
+            };
+
             _webView.CoreWebView2.DocumentTitleChanged += (s, e) =>
             {
                 string t = _webView.CoreWebView2.DocumentTitle;
@@ -566,6 +604,11 @@ namespace MokujiDesktop
                 _trayIcon.Visible = false;
                 _trayIcon.Dispose();
             }
+            foreach (var ic in _productIcons.Values)
+            {
+                try { ic.Dispose(); } catch { }
+            }
+            _productIcons.Clear();
             try
             {
                 if (_serverProc != null && !_serverProc.HasExited)
@@ -574,6 +617,133 @@ namespace MokujiDesktop
                 }
             }
             catch { }
+        }
+
+        private static string ExtractJsonField(string json, string key)
+        {
+            var m = Regex.Match(json, "\"" + Regex.Escape(key) + "\"\\s*:\\s*\"([^\"]*)\"");
+            return m.Success ? m.Groups[1].Value : "";
+        }
+
+        private void ApplyWindowTheme(bool isDark, string captionHex)
+        {
+            if (_currentDark == isDark && string.Equals(_currentCaption, captionHex ?? "", StringComparison.OrdinalIgnoreCase)) return;
+            _currentDark = isDark;
+            _currentCaption = captionHex ?? "";
+
+            int darkFlag = isDark ? 1 : 0;
+            try
+            {
+                NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkFlag, sizeof(int));
+                NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, ref darkFlag, sizeof(int));
+            }
+            catch { }
+
+            Color bg = isDark ? Color.FromArgb(24, 24, 27) : Color.FromArgb(248, 249, 251);
+            if (!string.IsNullOrEmpty(captionHex) && captionHex.StartsWith("#") && captionHex.Length == 7)
+            {
+                try { bg = ColorTranslator.FromHtml(captionHex); } catch { }
+            }
+            BackColor = bg;
+            if (_webView != null)
+            {
+                try { _webView.DefaultBackgroundColor = bg; } catch { }
+            }
+
+            try
+            {
+                int colorRef = (bg.B << 16) | (bg.G << 8) | bg.R;
+                NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_CAPTION_COLOR, ref colorRef, sizeof(int));
+                int textRef = isDark ? ((229 << 16) | (231 << 8) | 235) : ((24 << 16) | (24 << 8) | 27);
+                NativeMethods.DwmSetWindowAttribute(Handle, NativeMethods.DWMWA_TEXT_COLOR, ref textRef, sizeof(int));
+            }
+            catch { }
+        }
+
+        private void ApplyProductIcon(string product)
+        {
+            if (string.IsNullOrEmpty(product)) product = "normal";
+            if (string.Equals(_currentProduct, product, StringComparison.OrdinalIgnoreCase)) return;
+            _currentProduct = product;
+
+            Icon target;
+            if (!_productIcons.TryGetValue(product, out target))
+            {
+                target = CreateProductIcon(product);
+                _productIcons[product] = target;
+            }
+            if (target != null)
+            {
+                Icon = target;
+                if (_trayIcon != null) _trayIcon.Icon = target;
+                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_SMALL, target.Handle);
+                NativeMethods.SendMessage(Handle, NativeMethods.WM_SETICON, (IntPtr)NativeMethods.ICON_BIG, target.Handle);
+            }
+        }
+
+        private static Icon CreateProductIcon(string product)
+        {
+            if (string.Equals(product, "normal", StringComparison.OrdinalIgnoreCase))
+            {
+                return CreateAppIcon();
+            }
+            using (var bmp = new Bitmap(64, 64))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                string key = product.ToLowerInvariant();
+                Color c1 = Color.FromArgb(94, 106, 210);
+                Color c2 = Color.FromArgb(124, 58, 237);
+                string glyph = "M";
+                switch (key)
+                {
+                    case "antigravity":
+                        c1 = Color.FromArgb(24, 28, 38); c2 = Color.FromArgb(52, 76, 130); glyph = "A"; break;
+                    case "vscode":
+                        c1 = Color.FromArgb(0, 122, 204); c2 = Color.FromArgb(0, 90, 158); glyph = "<>"; break;
+                    case "codex":
+                        c1 = Color.FromArgb(16, 163, 127); c2 = Color.FromArgb(13, 122, 95); glyph = "CX"; break;
+                    case "claude":
+                        c1 = Color.FromArgb(217, 119, 87); c2 = Color.FromArgb(184, 86, 55); glyph = "C"; break;
+                    case "workbuddy":
+                        c1 = Color.FromArgb(37, 99, 235); c2 = Color.FromArgb(29, 78, 216); glyph = "W"; break;
+                    case "doubao":
+                        c1 = Color.FromArgb(56, 189, 248); c2 = Color.FromArgb(59, 130, 246); glyph = "豆"; break;
+                    case "feishu":
+                        c1 = Color.FromArgb(20, 86, 240); c2 = Color.FromArgb(0, 182, 255); glyph = "飞"; break;
+                    case "notes":
+                        c1 = Color.FromArgb(245, 184, 24); c2 = Color.FromArgb(217, 145, 14); glyph = "记"; break;
+                }
+
+                using (var bg = new LinearGradientBrush(new Rectangle(0, 0, 64, 64), c1, c2, 45F))
+                using (var path = RoundedRect(new Rectangle(4, 4, 56, 56), 14))
+                {
+                    g.FillPath(bg, path);
+                }
+
+                if (key == "antigravity")
+                {
+                    using (var pen = new Pen(Color.FromArgb(122, 167, 255), 4.2F))
+                    {
+                        pen.StartCap = LineCap.Round;
+                        pen.EndCap = LineCap.Round;
+                        pen.LineJoin = LineJoin.Round;
+                        g.DrawLines(pen, new[] { new PointF(17, 46), new PointF(32, 17), new PointF(47, 46) });
+                        g.DrawLine(pen, new PointF(22, 36), new PointF(42, 36));
+                    }
+                }
+                else
+                {
+                    float fontSize = glyph.Length > 1 ? 21F : 27F;
+                    using (var font = new Font("Microsoft YaHei UI", fontSize, FontStyle.Bold))
+                    using (var brush = new SolidBrush(Color.White))
+                    using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+                    {
+                        g.DrawString(glyph, font, brush, new RectangleF(4, 5, 56, 56), sf);
+                    }
+                }
+                return Icon.FromHandle(bmp.GetHicon());
+            }
         }
 
         private static Icon CreateAppIcon()

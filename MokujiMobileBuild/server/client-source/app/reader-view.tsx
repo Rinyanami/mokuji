@@ -3,7 +3,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, ChevronLeft, ChevronRight, ExternalLink, List, Search, Type } from 'lucide-react';
 import { externalUrl, readerPost, readerRequest, ReaderError, readingPosition, rememberOpened, type BookDetail, type ChapterText, type ReadingMark } from './reading-client';
-import { readerModes, readAppearance, saveAppearance, readSurface, saveSurface, readShellTheme, saveShellTheme, defaultShellTheme, defaultWorkspaceMode, readAppTheme, readPaperTheme, savePaperTheme, readLineHeight, saveLineHeight, syncNativeStatusBar, type ReaderPaperTheme, type ReaderSurface, type ReaderAppearance, type UiTheme } from './reader-appearance';
+import { readerModes, readAppearance, saveAppearance, readSurface, saveSurface, readShellTheme, saveShellTheme, defaultShellTheme, defaultWorkspaceMode, readAppTheme, readPaperTheme, savePaperTheme, readLineHeight, saveLineHeight, shellCaptionColor, syncDesktopWindow, syncNativeStatusBar, type ReaderPaperTheme, type ReaderSurface, type ReaderAppearance, type UiTheme } from './reader-appearance';
 import ReaderSettings from './reader-settings';
 import { ReaderMedia } from './reader-media';
 import {useReaderShortcuts} from './reader-shortcuts';
@@ -156,8 +156,17 @@ function ReaderSession({id,onBack,onSwitchBook}:ReaderViewProps) {
       ? (shellTheme === 'dark' || paperTheme === 'dark' ? 'dark' : 'light')
       : (paperTheme === 'dark' ? 'dark' : readAppTheme());
     syncNativeStatusBar(activeTheme);
-    return () => { syncNativeStatusBar(readAppTheme()); };
-  },[workspace, shellTheme, paperTheme]);
+    syncDesktopWindow({
+      theme: activeTheme,
+      product: appearance,
+      captionColor: shellCaptionColor(appearance, activeTheme),
+    });
+    return () => {
+      const appTheme = readAppTheme();
+      syncNativeStatusBar(appTheme);
+      syncDesktopWindow({ theme: appTheme, product: 'normal' });
+    };
+  },[workspace, shellTheme, paperTheme, appearance]);
   const size=preferredSize ?? (workspace ? 16 : 20);
   useLayoutEffect(()=>{
     if (!workspace) return;
@@ -396,9 +405,9 @@ function ReaderSession({id,onBack,onSwitchBook}:ReaderViewProps) {
 
   useLayoutEffect(()=>{
     if (!workspace) return;
-    setTabAppearance(modeLabel);
+    setTabAppearance(modeLabel, appearance);
     return ()=>setTabAppearance();
-  },[workspace,modeLabel]);
+  },[workspace,modeLabel,appearance]);
 
   const toggleSummary=useCallback(()=>{
     manual.current=false;

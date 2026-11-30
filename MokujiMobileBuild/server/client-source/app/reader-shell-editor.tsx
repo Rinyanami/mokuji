@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { ModelSwitcherPopover, simulatedModels } from './reader-shell-popovers';
 import { PeekText, RevealToggle } from './reader-shell-peek';
+import { PaneResizer, useResizablePane } from './reader-shell-resizer';
 import type { ReaderShellProps } from './reader-shell-types';
 import './reader-shell-editor.css';
 
@@ -257,6 +258,9 @@ function EditorWorkbench(props: ReaderShellProps) {
       document.removeEventListener('pointerdown', outside);
     };
   }, []);
+
+  const sidePane = useResizablePane('mokuji.editor.sideW', 240, 170, 440, 'left');
+  const auxPane = useResizablePane('mokuji.editor.auxW', 260, 195, 440, 'right');
 
   const toggleSidebar = () => {
     setSidebar(!sidebar);
@@ -645,7 +649,8 @@ function EditorWorkbench(props: ReaderShellProps) {
         )}
 
         {sidebar && (
-          <aside className="mke-side" aria-label="工作区侧栏">
+          <>
+          <aside className="mke-side" aria-label="工作区侧栏" style={{ width: sidePane.width }}>
             {manager ? (
               <>
                 <div className="mke-project-tools">
@@ -858,6 +863,8 @@ function EditorWorkbench(props: ReaderShellProps) {
               </>
             )}
           </aside>
+          <PaneResizer dragging={sidePane.dragging} onPointerDown={sidePane.onPointerDown} onReset={sidePane.reset} />
+          </>
         )}
 
         <main className="mke-main">
@@ -1121,7 +1128,9 @@ function EditorWorkbench(props: ReaderShellProps) {
         </main>
 
         {aux && (
-          <aside className="mke-aux" aria-label={manager ? 'Overview' : 'Secondary side bar'}>
+          <>
+          <PaneResizer dragging={auxPane.dragging} onPointerDown={auxPane.onPointerDown} onReset={auxPane.reset} />
+          <aside className="mke-aux" aria-label={manager ? 'Overview' : 'Secondary side bar'} style={{ width: auxPane.width }}>
             {manager ? (
               <>
                 <div className="mke-side-title">
@@ -1264,6 +1273,7 @@ function EditorWorkbench(props: ReaderShellProps) {
               </>
             )}
           </aside>
+          </>
         )}
       </div>
 

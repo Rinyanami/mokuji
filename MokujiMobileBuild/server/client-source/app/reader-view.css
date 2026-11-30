@@ -74,6 +74,34 @@ body.duji-workspace-active { overflow: hidden; }
 .mokuji-immersive {
   position: fixed; z-index: 20; inset: 0; height: 100%; height: 100dvh; overflow: hidden; isolation: isolate;
 }
+:root[data-desktop-host="1"] :is(.mke-window, .cx-window, .bd-window-glyphs) {
+  display: none !important;
+}
+.mk-pane-resizer {
+  position: relative;
+  flex: none;
+  width: 5px;
+  margin: 0 -2px;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.mk-pane-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.mk-pane-resizer:hover::after,
+.mk-pane-resizer.is-dragging::after {
+  background: var(--ed-accent, var(--ags-accent, var(--bd-accent, #5e6ad2)));
+}
+@media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
+  .mk-pane-resizer { display: none; }
+  .ags-rail, .bd-side { width: min(265px, calc(100% - 54px)) !important; }
+}
 :where(.mokuji-immersive) > :first-child { height: 100%; max-height: 100%; min-height: 0; }
 :where(.mokuji-shell-text) {
   flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain;

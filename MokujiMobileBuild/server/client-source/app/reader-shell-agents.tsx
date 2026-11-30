@@ -9,6 +9,7 @@ import {
 import { ReaderLedeContext, ReaderTailContext } from './reader-shell-lede';
 import { ModelSwitcherPopover, ShellActionBar, SidebarTaskActions } from './reader-shell-popovers';
 import { PeekText, RevealToggle } from './reader-shell-peek';
+import { PaneResizer, useResizablePane } from './reader-shell-resizer';
 import type { ReaderShellProps } from './reader-shell-types';
 import CotexShell from './reader-shell-cotex';
 import './reader-shell-agents.css';
@@ -105,6 +106,7 @@ function ConversationShell(props: ReaderShellProps) {
     ? chapters.filter(c => chapterLabel(c).toLocaleLowerCase().includes(normalized) || (c.realTitle || '').toLocaleLowerCase().includes(normalized) || String(c.n + 1) === normalized)
     : chapters;
   const [limit, setLimit] = useState(80);
+  const railPane = useResizablePane('mokuji.agents.railW', 250, 185, 420, 'left');
   const current = chapterTitle || `工作项 ${chapter + 1}`;
   const next = chapters[at + 1];
   const previous = at > 0 ? chapters[at - 1] : undefined;
@@ -346,7 +348,7 @@ function ConversationShell(props: ReaderShellProps) {
     >
       <>
         {drawer && <button className="ags-scrim" aria-label="关闭侧栏" onClick={() => setDrawer(false)} />}
-        <aside className="ags-rail" aria-label={claude ? '会话侧栏' : '项目侧栏'}>
+        <aside className="ags-rail" aria-label={claude ? '会话侧栏' : '项目侧栏'} style={{ width: railPane.width }}>
           <div className="ags-rail-head">
             {desktop && !claude ? (
               <>
@@ -459,6 +461,7 @@ function ConversationShell(props: ReaderShellProps) {
             <Settings2 size={15} />
           </button>
         </aside>
+        <PaneResizer dragging={railPane.dragging} onPointerDown={railPane.onPointerDown} onReset={railPane.reset} />
       </>
 
       <div className="ags-main">
